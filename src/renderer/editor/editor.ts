@@ -58,13 +58,13 @@ const tmpTextPath = path.join(
     `/HandPick/HandPick_${Date.now()}.txt`,
 );
 
-import { rotateImg } from "esearch-ocr";
 import { renderOn, renderSend, renderSendSync } from "../../../lib/ipc";
 import { safeJSONParse, tryD, tryx, typedEntries } from "../../../lib/utils";
 import type { IconType } from "../../iconTypes";
 import closeSvg from "../assets/icons/close.svg";
 import reloadSvg from "../assets/icons/reload.svg";
 import { runAI } from "../lib/ai";
+import rotateImg from "../lib/rotateImg";
 import { defaultOcrId, loadOCR } from "../ocr/ocr";
 import { ocrList } from "../ocr/ocr_omni";
 import { ocrOnline } from "../ocr/ocr_online";

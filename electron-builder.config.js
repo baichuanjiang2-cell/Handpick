@@ -1,7 +1,7 @@
 // @ts-check
 const fs = require("node:fs");
 const path = require("node:path");
-const { execSync } = require("node:child_process");
+const { execFileSync, execSync } = require("node:child_process");
 const yauzl = require("yauzl");
 
 function ensureDir(dir) {
@@ -100,7 +100,52 @@ const platform2 = platformMap[platform];
 // const githubUrl = "https://gh-proxy.com/https://github.com" || true;
 const githubUrl = "https://github.com";
 
+const rustAddonFileName = "fa_src_renderer_lib_rotateimg_rotatepixels.node";
+
+function ensureRustAddon() {
+    const addonPath = path.join(__dirname, ".fast", "lib", rustAddonFileName);
+    if (fs.existsSync(addonPath)) return;
+
+    const targetDir = path.join(__dirname, ".fast", "target");
+    const crateDir = path.join(
+        __dirname,
+        ".fast",
+        "ports",
+        "src.renderer.lib.rotateImg.rotatePixels",
+    );
+    ensureDir(path.dirname(addonPath));
+    execFileSync(
+        "cargo",
+        [
+            "build",
+            "--release",
+            "--manifest-path",
+            path.join(crateDir, "Cargo.toml"),
+        ],
+        {
+            cwd: __dirname,
+            env: { ...process.env, CARGO_TARGET_DIR: targetDir },
+            stdio: "inherit",
+        },
+    );
+    const extension =
+        process.platform === "win32"
+            ? "dll"
+            : process.platform === "darwin"
+              ? "dylib"
+              : "so";
+    fs.copyFileSync(
+        path.join(
+            targetDir,
+            "release",
+            `fa_src_renderer_lib_rotateimg_rotatepixels.${extension}`,
+        ),
+        addonPath,
+    );
+}
+
 const beforePack = async () => {
+    ensureRustAddon();
     if (!checkPath("./assets/onnx/ppocr/ppocr6_small_rec.onnx")) {
         ensureDir("./assets/onnx/ppocr");
         await downloadUnzip(
@@ -129,6 +174,21 @@ const beforePack = async () => {
             ),
         );
     }
+};
+
+const afterPack = (context) => {
+    const targetDir = path.join(
+        context.appOutDir,
+        "resources",
+        "app",
+        ".fast",
+        "lib",
+    );
+    ensureDir(targetDir);
+    fs.copyFileSync(
+        path.join(__dirname, ".fast", "lib", rustAddonFileName),
+        path.join(targetDir, rustAddonFileName),
+    );
 };
 
 /**
@@ -184,6 +244,7 @@ const build = {
     // %APPDATA%\HandPick，首次启动会自动从旧目录（eSearch）迁移数据。
     artifactName: `handpick-\${version}-\${platform}-${arch}.\${ext}`,
     beforePack: beforePack,
+    afterPack: afterPack,
     linux: {
         category: "Utility",
         target: [
@@ -236,6 +297,9 @@ const build = {
             },
         ],
         files: [
+            "out/**/*",
+            "assets/**/*",
+            "lib/**/*",
             "!lib/gtk-open-with",
             "!lib/kde-open-with",
             "!assets/logo/icon.icns",
